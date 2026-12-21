@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS oauth_requests (
   verifier text NOT NULL,
   expires bigint NOT NULL
 );
+CREATE TABLE IF NOT EXISTS throttle (
+  key text PRIMARY KEY,
+  count integer NOT NULL,
+  window_end bigint NOT NULL
+);
 CREATE TABLE IF NOT EXISTS data_migrations (
   name text PRIMARY KEY,
   completed_at timestamptz NOT NULL DEFAULT now()

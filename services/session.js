@@ -8,7 +8,8 @@ export const cookie = (req, name) =>
 export function setCookie(res, name, value, age) {
   const flags = ["Path=/api", "HttpOnly", "SameSite=Lax"];
   if (age !== undefined) flags.push("Max-Age=" + age);
-  if (process.env.NODE_ENV === "production") flags.push("Secure");
+  // Vercel serves every deployment over HTTPS.
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL) flags.push("Secure");
   res.appendHeader("Set-Cookie", [name + "=" + value, ...flags].join("; "));
 }
 

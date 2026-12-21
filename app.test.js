@@ -6,7 +6,7 @@ import { createApi } from "./app.js";
 import { testDatabase } from "./test-support/database.js";
 
 async function start(t, config) {
-  const api = createApi({ ...config, db: (await testDatabase(t)).db });
+  const api = createApi({ ...config, db: config.db || (await testDatabase(t)).db });
   api.listen(0, "127.0.0.1");
   await once(api, "listening");
   t.after(() => new Promise((resolve) => api.close(resolve)));
@@ -54,4 +54,23 @@ test("catalog reports missing titles and upstream failures", async (t) => {
   } });
   assert.equal((await fetch(`${base}/catalog/movie/1`)).status, 404);
   assert.equal((await fetch(`${base}/catalog/movie/2`)).status, 502);
+});
+
+const attempt = (base, headers = {}) => fetch(`${base}/auth/login`, { method: "POST",
+  headers: { "content-type": "application/json", "x-moviemate": "1", ...headers }, body: "{}" });
+
+test("auth attempts share one limit per client across server instances", async (t) => {
+  const { db } = await testDatabase(t);
+  const first = await start(t, { db }), second = await start(t, { db });
+  for (let i = 0; i < 30; i++) assert.equal((await attempt(i % 2 ? first : second)).status, 400);
+  assert.equal((await attempt(first)).status, 429);
+  // Without a trusted proxy, a forged X-Forwarded-For does not escape the limit.
+  assert.equal((await attempt(second, { "x-forwarded-for": "203.0.113.9" })).status, 429);
+});
+
+test("behind a trusted proxy each forwarded client has its own limit", async (t) => {
+  const base = await start(t, { trustProxy: true });
+  for (let i = 0; i < 30; i++) assert.equal((await attempt(base, { "x-forwarded-for": "203.0.113.1" })).status, 400);
+  assert.equal((await attempt(base, { "x-forwarded-for": "203.0.113.1, 10.0.0.1" })).status, 429);
+  assert.equal((await attempt(base, { "x-forwarded-for": "203.0.113.2" })).status, 400);
 });

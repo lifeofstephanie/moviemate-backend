@@ -14,9 +14,13 @@ For local tests, create the test database once with `docker compose exec postgre
 
 Stop the old API so new writes cannot arrive during the copy. Point `DATABASE_URL` at an empty MovieMate PostgreSQL database and run `npm run migrate:sqlite -- data/moviemate.sqlite` on the machine holding the original SQLite files. The import reads one SQLite snapshot (including committed WAL data), copies all four application tables in one PostgreSQL transaction and records its completion. Repeating a completed import skips the copy. Keep the original SQLite database and its sidecar files together as a backup. Start the new API after migration.
 
-## Render
+## Vercel
 
-Create a Render Postgres database in the same account and region as the Node web service. Set the service’s `DATABASE_URL` to the internal connection URL, add `TMDB_READ_TOKEN`, and use Node.js 24, `npm ci` for build, `npm start` for start, and `/api/health` for the health check. Production cookies require HTTPS and `NODE_ENV=production`. Route the frontend origin’s `/api/` to the web service. Render Postgres holds the persistent data independently of the web service. To import from a developer machine into Render, use the database’s external connection URL for the migration process.
+The API deploys to Vercel as one function, `api/index.js`, with the database on Neon. Import this repository as its own Vercel project with the framework preset "Other" and no build command; `vercel.json` routes every request to the function and serves only `public/`. Set `DATABASE_URL` to the Neon pooled connection URL and add `TMDB_READ_TOKEN`. Cookies are marked `Secure` on Vercel. The first request on each new instance applies the schema. Sign-in attempts are limited per client address in the `throttle` table, using the `X-Forwarded-For` value that Vercel sets.
+
+The frontend project forwards `/api/*` to this project’s production domain with a rewrite, so the browser sees one origin and the session cookie stays first-party. Use the production domain, not a per-deployment URL, because Vercel’s deployment protection guards per-deployment URLs. Check `/api/health` after each deployment. To import SQLite data into Neon, run the migration from a developer machine with `DATABASE_URL` set to the Neon URL.
+
+A long-running host also works: run `npm start` with the same variables and `NODE_ENV=production`.
 
 ## Application structure
 
