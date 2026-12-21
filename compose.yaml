@@ -1,0 +1,20 @@
+name: moviemate
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: moviemate
+      POSTGRES_DB: moviemate
+      POSTGRES_PASSWORD: ${MOVIEMATE_DB_PASSWORD:?Set MOVIEMATE_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moviemate -d moviemate"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+volumes:
+  postgres-data:
